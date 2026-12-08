@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { apiUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 const TIME_SLOTS = [
@@ -13,19 +14,14 @@ const TIME_SLOTS = [
   '12:30',
 ];
 
-const FALLBACK_DOCTORS = [
-  { _id: 'doc-1', name: 'Dr. Aarav Sharma', specialization: 'Cardiology', consultationFee: 500 },
-  { _id: 'doc-2', name: 'Dr. Meera Patel', specialization: 'Dermatology', consultationFee: 400 },
-  { _id: 'doc-3', name: 'Dr. Rohan Verma', specialization: 'Orthopedics', consultationFee: 600 },
-];
-
 export default function BookAppointmentPage() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [error, setError] = useState('');
+  const [bookedAppointmentNo, setBookedAppointmentNo] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [doctor, setDoctor] = useState('');
@@ -38,14 +34,13 @@ export default function BookAppointmentPage() {
 
     async function fetchDoctors() {
       try {
-        const res = await fetch('/api/v1/doctors', {
+        const res = await fetch(apiUrl('/api/v1/doctors'), {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
+        if (res.status === 401) {
           if (active) {
-            setDoctors(FALLBACK_DOCTORS);
-            setDoctor(FALLBACK_DOCTORS[0]._id);
+            logout();
+            navigate('/', { replace: true });
           }
           return;
         }
@@ -71,7 +66,7 @@ export default function BookAppointmentPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, logout, navigate]);
 
   // Derived during render — not stored in a separate state variable
   const selectedDoctor = doctors.find((d) => d._id === doctor);
@@ -84,10 +79,11 @@ export default function BookAppointmentPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setBookedAppointmentNo('');
     setSubmitting(true);
 
     try {
-      const res = await fetch('/api/v1/appointments', {
+      const res = await fetch(apiUrl('/api/v1/appointments'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -101,9 +97,9 @@ export default function BookAppointmentPage() {
         }),
       });
 
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        navigate('/my-appointments');
+      if (res.status === 401) {
+        logout();
+        navigate('/', { replace: true });
         return;
       }
 
@@ -112,7 +108,8 @@ export default function BookAppointmentPage() {
         throw new Error(data.message || 'Booking failed');
       }
 
-      navigate('/my-appointments');
+      const appointmentNo = data.appointmentNo || data.appointment?.appointmentNo;
+      setBookedAppointmentNo(appointmentNo || 'Confirmed');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -127,6 +124,30 @@ export default function BookAppointmentPage() {
   return (
     <section style={{ width: '100%' }}>
       <h2 style={{ fontSize: '1.65rem', marginBottom: '1.25rem' }}>Book Appointment</h2>
+      {bookedAppointmentNo && (
+        <div
+          style={{
+            color: '#166534',
+            backgroundColor: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            padding: '0.85rem 1rem',
+            borderRadius: '10px',
+            marginBottom: '1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span>
+            Appointment booked successfully! Reference: <strong>{bookedAppointmentNo}</strong>
+          </span>
+          <Link to="/my-appointments" style={{ color: '#166534', fontWeight: 600 }}>
+            View My Appointments →
+          </Link>
+        </div>
+      )}
       {error && (
         <p
           style={{

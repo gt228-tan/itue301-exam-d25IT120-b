@@ -10,8 +10,8 @@ export default function DoctorPanel() {
         <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem' }}>
           Welcome, {user?.name || 'Doctor'}
         </h3>
-        <p style={{ color: '#64748b' }}>
-          Manage patient check-ins, active consultations, and completed visits here.
+        <p style={{ color: '#64748b', marginBottom: '0.75rem' }}>
+          Status updates placeholder: manage patient check-ins, active consultations, and completed visits here.
         </p>
       </div>
     </section>

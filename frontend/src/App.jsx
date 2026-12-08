@@ -8,7 +8,6 @@ import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
-
 export default function App() {
   return (
     <AuthProvider>
@@ -37,7 +36,7 @@ export default function App() {
               path="/doctor"
               element={
                 <ProtectedRoute requiredRole="doctor">
-                  <Suspense fallback={<p>Loading Doctor Panel...</p>}>
+                  <Suspense fallback={<p>Loading doctor tools…</p>}>
                     <DoctorPanel />
                   </Suspense>
                 </ProtectedRoute>

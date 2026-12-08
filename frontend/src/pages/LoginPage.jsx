@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE_URL, apiUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
@@ -17,20 +18,11 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await fetch(apiUrl('/api/v1/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        const demoRole = email.toLowerCase().includes('doctor') ? 'doctor' : 'patient';
-        const demoUser = { name: email.split('@')[0], email, role: demoRole };
-        login(demoUser, 'demo-token');
-        navigate(demoRole === 'doctor' ? '/doctor' : '/book');
-        return;
-      }
 
       const data = await res.json();
       if (!res.ok) {
@@ -40,7 +32,12 @@ export default function LoginPage() {
       login(data.user, data.token);
       navigate(data.user?.role === 'doctor' ? '/doctor' : '/book');
     } catch (err) {
-      setError(err.message);
+      if (err instanceof TypeError && err.message === 'Failed to fetch') {
+        const target = API_BASE_URL || 'the API server';
+        setError(`Unable to connect to ${target}. Please ensure the Express backend is running and CORS is enabled.`);
+      } else {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
