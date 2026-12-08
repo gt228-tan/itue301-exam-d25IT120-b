@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const appointmentEvents = require('../events/appointmentEvents');
 
 const NEXT_STATUS = {
   booked: 'checked-in',
@@ -79,6 +80,13 @@ async function createAppointment(req, res, next) {
     });
 
     await appointment.populate('doctorId', 'name specialization');
+
+    appointmentEvents.emit('appointment-booked', {
+      appointmentNo: appointment.appointmentNo,
+      doctorName: appointment.doctorId?.name || doctor.name,
+      date: appointment.date,
+      timeSlot: appointment.timeSlot,
+    });
 
     return res.status(201).json({
       success: true,
