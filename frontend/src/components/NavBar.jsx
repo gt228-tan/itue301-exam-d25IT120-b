@@ -57,9 +57,11 @@ export default function NavBar() {
 
         {token && (
           <>
-            <Link to="/book" style={linkStyle('/book')}>
-              Book Appointment
-            </Link>
+            {role !== 'doctor' && (
+              <Link to="/book" style={linkStyle('/book')}>
+                Book Appointment
+              </Link>
+            )}
             <Link to="/my-appointments" style={linkStyle('/my-appointments')}>
               My Appointments
             </Link>

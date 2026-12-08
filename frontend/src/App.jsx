@@ -19,7 +19,7 @@ export default function App() {
             <Route
               path="/book"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRole="patient">
                   <BookAppointmentPage />
                 </ProtectedRoute>
               }

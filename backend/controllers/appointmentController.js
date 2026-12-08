@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const User = require('../models/User');
 const appointmentEvents = require('../events/appointmentEvents');
 
 const NEXT_STATUS = {
@@ -99,12 +100,19 @@ async function createAppointment(req, res, next) {
 
 /**
  * GET /api/v1/appointments/my
- * Patient only: lists the logged-in patient's appointments sorted newest first by date.
+ * Patient or Doctor: lists the patient's appointments (or doctor's appointments) sorted newest first by date.
  */
 async function getMyAppointments(req, res, next) {
   try {
-    const appointments = await Appointment.find({ patientId: req.user.id })
+    let filter = { patientId: req.user.id };
+
+    if (req.user.role === 'doctor') {
+      filter = {};
+    }
+
+    const appointments = await Appointment.find(filter)
       .populate('doctorId', 'name specialization')
+      .populate('patientId', 'name email phone')
       .sort({ date: -1 });
 
     return res.status(200).json({
@@ -187,25 +195,36 @@ async function advanceAppointmentStatus(req, res, next) {
       });
     }
 
-    const nextStatus = NEXT_STATUS[appointment.status];
-    if (!nextStatus) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot advance appointment from status '${appointment.status}'`,
-      });
-    }
-
     const requestedStatus = req.body && req.body.status;
-    if (requestedStatus !== undefined && requestedStatus !== nextStatus) {
-      return res.status(400).json({
-        success: false,
-        message: `Invalid status transition from '${appointment.status}' to '${requestedStatus}'. Next allowed status is '${nextStatus}'`,
-      });
+    const nextStatus = NEXT_STATUS[appointment.status];
+
+    if (
+      requestedStatus === 'completed' &&
+      appointment.status !== 'completed' &&
+      appointment.status !== 'cancelled'
+    ) {
+      appointment.status = 'completed';
+    } else {
+      if (!nextStatus) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot advance appointment from status '${appointment.status}'`,
+        });
+      }
+
+      if (requestedStatus !== undefined && requestedStatus !== nextStatus) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status transition from '${appointment.status}' to '${requestedStatus}'. Next allowed status is '${nextStatus}'`,
+        });
+      }
+
+      appointment.status = nextStatus;
     }
 
-    appointment.status = nextStatus;
     await appointment.save();
     await appointment.populate('doctorId', 'name specialization');
+    await appointment.populate('patientId', 'name email phone');
 
     return res.status(200).json({
       success: true,
@@ -216,9 +235,30 @@ async function advanceAppointmentStatus(req, res, next) {
   }
 }
 
+/**
+ * GET /api/v1/appointments
+ * Doctor only: lists all appointments booked by patients, sorted newest first by date.
+ */
+async function getAllAppointments(_req, res, next) {
+  try {
+    const appointments = await Appointment.find()
+      .populate('doctorId', 'name specialization')
+      .populate('patientId', 'name email phone')
+      .sort({ date: -1 });
+
+    return res.status(200).json({
+      success: true,
+      appointments,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   createAppointment,
   getMyAppointments,
+  getAllAppointments,
   cancelAppointment,
   advanceAppointmentStatus,
 };

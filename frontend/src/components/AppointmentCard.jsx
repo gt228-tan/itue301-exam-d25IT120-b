@@ -92,7 +92,7 @@ export default function AppointmentCard({
       <div>Visit Type: {visitType}</div>
       <div>Fee: ₹{fee}</div>
 
-      {status === 'booked' && (
+      {status === 'booked' && onCancel && (
         <div style={{ marginTop: '0.25rem' }}>
           <button
             type="button"

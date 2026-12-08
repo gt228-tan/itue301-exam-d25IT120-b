@@ -16,7 +16,7 @@ const STATUS_OPTIONS = [
 const VISIT_TYPE_OPTIONS = ['All', 'in-person', 'video'];
 
 export default function MyAppointmentsPage() {
-  const { token, logout } = useAuth();
+  const { token, role, logout } = useAuth();
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
@@ -194,7 +194,7 @@ export default function MyAppointmentsPage() {
               visitType={appt.visitType}
               status={appt.status}
               fee={appt.fee}
-              onCancel={() => handleCancel(appt._id || appt.appointmentNo)}
+              onCancel={role !== 'doctor' ? () => handleCancel(appt._id || appt.appointmentNo) : undefined}
             />
           ))}
         </div>
