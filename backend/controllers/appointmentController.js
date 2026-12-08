@@ -9,9 +9,23 @@ const NEXT_STATUS = {
 };
 
 function generateAppointmentNo() {
-  const timestampPart = Date.now().toString().slice(-6);
-  const randomPart = Math.floor(10 + Math.random() * 90);
-  return `APT-${timestampPart}${randomPart}`;
+  const timestampPart = Date.now().toString();
+  const randomPart = Math.floor(100 + Math.random() * 900);
+  return `MS${timestampPart}${randomPart}`;
+}
+
+function toUtcMidnight(dateInput) {
+  if (dateInput instanceof Date) {
+    return new Date(
+      Date.UTC(
+        dateInput.getUTCFullYear(),
+        dateInput.getUTCMonth(),
+        dateInput.getUTCDate()
+      )
+    );
+  }
+  const [year, month, day] = String(dateInput).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 /**
@@ -21,25 +35,21 @@ function generateAppointmentNo() {
 async function createAppointment(req, res, next) {
   try {
     const { doctorId, date, timeSlot, visitType } = req.body;
+    const appointmentDate = req.normalizedDate || toUtcMidnight(date);
 
     const doctor = await Doctor.findById(doctorId);
-    if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: 'Doctor not found',
-      });
-    }
-
-    if (!doctor.isAvailable) {
+    if (!doctor || !doctor.isAvailable) {
       return res.status(400).json({
         success: false,
-        message: 'Selected doctor is currently unavailable',
+        message: !doctor
+          ? 'Doctor not found'
+          : 'Selected doctor is currently unavailable',
       });
     }
 
     const existing = await Appointment.findOne({
       doctorId,
-      date,
+      date: appointmentDate,
       timeSlot,
       status: { $ne: 'cancelled' },
     });
@@ -51,8 +61,9 @@ async function createAppointment(req, res, next) {
       });
     }
 
+    const resolvedVisitType = visitType || 'in-person';
     const fee =
-      visitType === 'video'
+      resolvedVisitType === 'video'
         ? Math.round(doctor.consultationFee * 0.8)
         : doctor.consultationFee;
 
@@ -60,14 +71,14 @@ async function createAppointment(req, res, next) {
       appointmentNo: generateAppointmentNo(),
       patientId: req.user.id,
       doctorId,
-      date,
+      date: appointmentDate,
       timeSlot,
-      visitType,
+      visitType: resolvedVisitType,
       fee,
       status: 'booked',
     });
 
-    await appointment.populate('doctorId', 'name specialization consultationFee');
+    await appointment.populate('doctorId', 'name specialization');
 
     return res.status(201).json({
       success: true,
@@ -80,13 +91,13 @@ async function createAppointment(req, res, next) {
 
 /**
  * GET /api/v1/appointments/my
- * Patient only: lists the logged-in patient's appointments.
+ * Patient only: lists the logged-in patient's appointments sorted newest first by date.
  */
 async function getMyAppointments(req, res, next) {
   try {
     const appointments = await Appointment.find({ patientId: req.user.id })
-      .populate('doctorId', 'name specialization consultationFee')
-      .sort({ createdAt: -1 });
+      .populate('doctorId', 'name specialization')
+      .sort({ date: -1 });
 
     return res.status(200).json({
       success: true,
@@ -126,16 +137,16 @@ async function cancelAppointment(req, res, next) {
       });
     }
 
-    if (appointment.status === 'cancelled' || appointment.status === 'completed') {
+    if (appointment.status !== 'booked') {
       return res.status(400).json({
         success: false,
-        message: `Cannot cancel an appointment that is already ${appointment.status}`,
+        message: `Only booked appointments can be cancelled (current status: '${appointment.status}')`,
       });
     }
 
     appointment.status = 'cancelled';
     await appointment.save();
-    await appointment.populate('doctorId', 'name specialization consultationFee');
+    await appointment.populate('doctorId', 'name specialization');
 
     return res.status(200).json({
       success: true,
@@ -176,9 +187,17 @@ async function advanceAppointmentStatus(req, res, next) {
       });
     }
 
+    const requestedStatus = req.body && req.body.status;
+    if (requestedStatus !== undefined && requestedStatus !== nextStatus) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status transition from '${appointment.status}' to '${requestedStatus}'. Next allowed status is '${nextStatus}'`,
+      });
+    }
+
     appointment.status = nextStatus;
     await appointment.save();
-    await appointment.populate('doctorId', 'name specialization consultationFee');
+    await appointment.populate('doctorId', 'name specialization');
 
     return res.status(200).json({
       success: true,

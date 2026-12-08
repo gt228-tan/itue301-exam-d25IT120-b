@@ -28,7 +28,7 @@ const appointmentSchema = new mongoose.Schema(
       required: [true, 'Appointment number is required'],
       unique: true,
       trim: true,
-      match: [/^APT-\d+$/, 'Appointment number must match APT-<digits>'],
+      match: [/^MS\d+$/, 'Appointment number must match MS<digits>'],
     },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -41,9 +41,8 @@ const appointmentSchema = new mongoose.Schema(
       required: [true, 'Doctor ID is required'],
     },
     date: {
-      type: String,
+      type: Date,
       required: [true, 'Appointment date is required'],
-      match: [/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'],
     },
     timeSlot: {
       type: String,
@@ -55,11 +54,11 @@ const appointmentSchema = new mongoose.Schema(
     },
     visitType: {
       type: String,
-      required: [true, 'Visit type is required'],
       enum: {
         values: ALLOWED_VISIT_TYPES,
         message: 'Visit type must be in-person or video',
       },
+      default: 'in-person',
     },
     fee: {
       type: Number,
@@ -88,6 +87,9 @@ appointmentSchema.index(
     partialFilterExpression: { status: { $ne: 'cancelled' } },
   }
 );
+
+// Speed up patient appointment history queries sorted newest-first by date
+appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);
 module.exports.ALLOWED_TIME_SLOTS = ALLOWED_TIME_SLOTS;
